@@ -3,16 +3,15 @@
 import { useState, useTransition, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
-import { createClient } from '@/lib/supabase/client'
 
 function LoginForm() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const redirectTo = searchParams.get('redirectTo') ?? '/dashboard/tickets'
+  const redirectTo = searchParams.get('redirectTo') ?? '/dashboard'
 
   const [isPending, startTransition] = useTransition()
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
+  const [email, setEmail] = useState('admin@demo.com')
+  const [password, setPassword] = useState('admin123')
   const [error, setError] = useState<string | null>(null)
 
   async function handleSubmit(e: React.FormEvent) {
@@ -20,15 +19,16 @@ function LoginForm() {
     setError(null)
 
     startTransition(async () => {
-      const supabase = createClient()
-      const { error } = await supabase.auth.signInWithPassword({ email, password })
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      })
 
-      if (error) {
-        setError(
-          error.message === 'Invalid login credentials'
-            ? 'Email o contraseña incorrectos.'
-            : error.message
-        )
+      const data = await res.json().catch(() => ({ error: 'Error de conexión.' }))
+
+      if (!res.ok) {
+        setError(data.error ?? 'Credenciales inválidas.')
         return
       }
 
@@ -48,9 +48,7 @@ function LoginForm() {
           placeholder="tu@email.com"
           required
           autoComplete="email"
-          className="w-full rounded-lg border border-slate-300 bg-white px-4 py-2.5
-            text-sm text-slate-900 placeholder-slate-400 outline-none transition
-            focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+          className="w-full rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
         />
       </div>
       <div className="space-y-1.5">
@@ -62,9 +60,7 @@ function LoginForm() {
           placeholder="••••••••"
           required
           autoComplete="current-password"
-          className="w-full rounded-lg border border-slate-300 bg-white px-4 py-2.5
-            text-sm text-slate-900 placeholder-slate-400 outline-none transition
-            focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+          className="w-full rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
         />
       </div>
       {error && (
@@ -72,13 +68,13 @@ function LoginForm() {
           {error}
         </div>
       )}
+      <div className="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-700">
+        Demo: admin@demo.com / admin123
+      </div>
       <button
         type="submit"
         disabled={isPending}
-        className="w-full rounded-lg bg-indigo-600 px-6 py-3 text-sm font-semibold
-          text-white transition hover:bg-indigo-700 disabled:opacity-60
-          disabled:cursor-not-allowed focus:outline-none focus:ring-2
-          focus:ring-indigo-500 focus:ring-offset-2"
+        className="w-full rounded-lg bg-indigo-600 px-6 py-3 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-60 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
       >
         {isPending ? (
           <span className="flex items-center justify-center gap-2">

@@ -1,13 +1,10 @@
+import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
-import { createClient } from '@/lib/supabase/server'
+import { getCurrentUserFromCookies } from '@/lib/mock/auth'
 
 export default async function RootPage() {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const cookieStore = await cookies()
+  const user = getCurrentUserFromCookies(cookieStore)
 
-  if (user) {
-    redirect('/dashboard/tickets')
-  } else {
-    redirect('/login')
-  }
+  redirect(user ? '/dashboard' : '/login')
 }

@@ -3,7 +3,7 @@ import { z } from 'zod'
 export const CreateTicketSchema = z.object({
   title: z.string().min(5, 'El título debe tener al menos 5 caracteres').max(150),
   description: z.string().min(20, 'La descripción debe tener al menos 20 caracteres').max(5000),
-  category_id: z.string().uuid('category_id debe ser un UUID válido').optional(),
+  category_id: z.string().min(1, 'La categoría seleccionada no es válida').optional(),
   priority: z.enum(['low', 'medium', 'high', 'critical']).default('medium'),
 })
 
