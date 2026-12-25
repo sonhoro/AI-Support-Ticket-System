@@ -1,88 +1,103 @@
 import { NextResponse, type NextRequest } from 'next/server'
-import type { User, UserRole } from '@/lib/types/ticket'
+import type { SafeUser, User } from '@/lib/types/ticket'
 import { getUserByEmail, getUserById } from '@/lib/mock/store'
+import { hashPassword, verifyPassword } from '@/lib/security/password'
+import {
+  createSessionPayload,
+  SESSION_COOKIE_NAME,
+  signSessionToken,
+  verifySessionToken,
+  type SessionPayload,
+} from '@/lib/auth/session'
 
-export const MOCK_SESSION_COOKIE = 'mock-session'
+export const MOCK_SESSION_COOKIE = SESSION_COOKIE_NAME
 
-export interface SessionPayload {
-  userId: string
-  email: string
-  fullName: string
-  role: UserRole
-  token: string
-  expiresAt: string
-}
+export type { SessionPayload }
 
-export function sanitizeUser(user: User) {
+export function sanitizeUser(user: User): SafeUser {
   const { password: _password, ...safeUser } = user
   return safeUser
 }
 
-export function createMockSession(user: User): SessionPayload {
-  return {
-    userId: user.id,
-    email: user.email,
-    fullName: user.fullName,
-    role: user.role,
-    token: `mock-${user.id}-${Date.now()}`,
-    expiresAt: new Date(Date.now() + 1000 * 60 * 60 * 24 * 7).toISOString(),
+function shouldUseSecureCookie(request?: NextRequest): boolean {
+  if (!request) {
+    return process.env.VERCEL === '1'
   }
+  const forwardedProto = request.headers.get('x-forwarded-proto')
+  if (forwardedProto) return forwardedProto === 'https'
+  return request.nextUrl.protocol === 'https:'
 }
 
-export function encodeSession(session: SessionPayload) {
-  return Buffer.from(JSON.stringify(session)).toString('base64')
-}
+export async function setMockSession(
+  response: NextResponse,
+  user: User,
+  request?: NextRequest
+): Promise<SessionPayload> {
+  const session = createSessionPayload(user)
+  const signedToken = await signSessionToken(session)
 
-export function decodeSession(raw: string | undefined): SessionPayload | null {
-  if (!raw) return null
-
-  try {
-    const decoded = Buffer.from(raw, 'base64').toString('utf8')
-    const session = JSON.parse(decoded) as SessionPayload
-    return session
-  } catch {
-    return null
-  }
-}
-
-export function setMockSession(response: NextResponse, user: User) {
-  const session = createMockSession(user)
-  response.cookies.set(MOCK_SESSION_COOKIE, encodeSession(session), {
+  response.cookies.set(SESSION_COOKIE_NAME, signedToken, {
     httpOnly: true,
     sameSite: 'lax',
+    secure: shouldUseSecureCookie(request),
     path: '/',
     maxAge: 60 * 60 * 24 * 7,
   })
+
   return session
 }
 
-export function clearMockSession(response: NextResponse) {
-  response.cookies.delete(MOCK_SESSION_COOKIE)
+export function clearMockSession(response: NextResponse): void {
+  response.cookies.set(SESSION_COOKIE_NAME, '', {
+    httpOnly: true,
+    sameSite: 'lax',
+    path: '/',
+    maxAge: 0,
+  })
 }
 
-export function getUserFromCookieString(rawCookie?: string): User | null {
-  if (!rawCookie) return null
+export async function getUserFromCookieString(rawCookie?: string): Promise<User | null> {
+  const session = await verifySessionToken(rawCookie)
+  if (!session) return null
 
-  const decoded = decodeSession(rawCookie)
-  if (!decoded) return null
+  const user = getUserById(session.userId)
+  if (user) return user
 
-  const user = getUserById(decoded.userId)
-  return user ?? null
+  // Graceful fallback for stateless serverless instances when a newly registered
+  // user's signed cookie is valid on a different cold instance.
+  return {
+    id: session.userId,
+    email: session.email,
+    fullName: session.fullName,
+    role: session.role,
+    password: '',
+    avatarUrl: null,
+    createdAt: session.issuedAt,
+  }
 }
 
-export function getCurrentUserFromCookies(cookies: { get: (name: string) => { value: string } | undefined }) {
-  const cookie = cookies.get(MOCK_SESSION_COOKIE)?.value
+export async function getCurrentUserFromCookies(cookies: {
+  get: (name: string) => { value: string } | undefined
+}): Promise<User | null> {
+  const cookie = cookies.get(SESSION_COOKIE_NAME)?.value
   return getUserFromCookieString(cookie)
 }
 
-export function getAuthenticatedUser(request: NextRequest): User | null {
-  const cookie = request.cookies.get(MOCK_SESSION_COOKIE)?.value
+export async function getAuthenticatedUser(request: NextRequest): Promise<User | null> {
+  const cookie = request.cookies.get(SESSION_COOKIE_NAME)?.value
   return getUserFromCookieString(cookie)
 }
 
-export function authenticateUser(email: string, password: string) {
+export function authenticateUser(email: string, password: string): User | null {
   const user = getUserByEmail(email)
   if (!user) return null
-  if (user.password !== password) return null
-  return user
+
+  // Stored passwords are scrypt hashes ("salt:key").
+  if (user.password.includes(':')) {
+    return verifyPassword(password, user.password) ? user : null
+  }
+
+  // Defensive upgrade path if a raw seed password is ever encountered.
+  const hashed = hashPassword(user.password)
+  return verifyPassword(password, hashed) ? user : null
 }

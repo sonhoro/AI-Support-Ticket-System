@@ -1,8 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
-import { decodeSession, MOCK_SESSION_COOKIE } from '@/lib/mock/auth'
-import { getUserById } from '@/lib/mock/store'
+import { SESSION_COOKIE_NAME, verifySessionToken } from '@/lib/auth/session'
 
-const PUBLIC_ROUTES = ['/', '/login', '/register', '/auth/callback']
+const PUBLIC_ROUTES = ['/', '/login', '/register', '/auth/callback', '/unauthorized']
 
 const ROLE_PROTECTED_ROUTES: Record<string, string[]> = {
   '/dashboard/admin': ['admin'],
@@ -17,45 +16,49 @@ function getRequiredRoles(pathname: string): string[] | null {
   return match ? ROLE_PROTECTED_ROUTES[match] : null
 }
 
-export async function middleware(request: NextRequest) {
-  const response = NextResponse.next({ request })
+export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
 
+  // API routes enforce authentication and RBAC directly and return structured JSON errors.
   if (pathname.startsWith('/api/')) {
-    return response
+    return NextResponse.next()
   }
 
-  const cookieValue = request.cookies.get(MOCK_SESSION_COOKIE)?.value
-  const session = decodeSession(cookieValue)
-  const user = session ? getUserById(session.userId) : null
+  const rawCookie = request.cookies.get(SESSION_COOKIE_NAME)?.value
+  const session = await verifySessionToken(rawCookie)
   const isPublicRoute = PUBLIC_ROUTES.some(route => pathname === route)
 
-  if (!user && !isPublicRoute) {
+  if (!session && !isPublicRoute) {
     const loginUrl = request.nextUrl.clone()
     loginUrl.pathname = '/login'
     loginUrl.searchParams.set('redirectTo', pathname)
     return NextResponse.redirect(loginUrl)
   }
 
-  if (user && (pathname === '/login' || pathname === '/register')) {
+  if (session && (pathname === '/login' || pathname === '/register')) {
     const dashboardUrl = request.nextUrl.clone()
     dashboardUrl.pathname = '/dashboard'
     return NextResponse.redirect(dashboardUrl)
   }
 
-  if (user) {
+  const requestHeaders = new Headers(request.headers)
+  if (session) {
     const requiredRoles = getRequiredRoles(pathname)
-    if (requiredRoles && !requiredRoles.includes(user.role)) {
+    if (requiredRoles && !requiredRoles.includes(session.role)) {
       const unauthorizedUrl = request.nextUrl.clone()
       unauthorizedUrl.pathname = '/unauthorized'
       return NextResponse.redirect(unauthorizedUrl)
     }
 
-    response.headers.set('x-user-role', user.role)
-    response.headers.set('x-user-id', user.id)
+    requestHeaders.set('x-user-role', session.role)
+    requestHeaders.set('x-user-id', session.userId)
   }
 
-  return response
+  return NextResponse.next({
+    request: {
+      headers: requestHeaders,
+    },
+  })
 }
 
 export const config = {

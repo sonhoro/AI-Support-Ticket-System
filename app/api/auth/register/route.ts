@@ -1,20 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createUser, getUserByEmail } from '@/lib/mock/store'
 import { sanitizeUser, setMockSession } from '@/lib/mock/auth'
+import { RegisterSchema } from '@/lib/validations/ticket'
 
 export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => null)
-  const fullName = typeof body?.fullName === 'string' ? body.fullName.trim() : ''
-  const email = typeof body?.email === 'string' ? body.email.trim() : ''
-  const password = typeof body?.password === 'string' ? body.password : ''
+  const parsed = RegisterSchema.safeParse(body)
 
-  if (!fullName || !email || !password) {
-    return NextResponse.json({ error: 'Faltan campos obligatorios.' }, { status: 400 })
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: 'Datos inválidos.', details: parsed.error.flatten().fieldErrors },
+      { status: 400 }
+    )
   }
 
-  if (password.length < 8) {
-    return NextResponse.json({ error: 'La contraseña debe tener al menos 8 caracteres.' }, { status: 400 })
-  }
+  const { fullName, email, password } = parsed.data
 
   if (getUserByEmail(email)) {
     return NextResponse.json({ error: 'Este email ya está registrado.' }, { status: 409 })
@@ -26,6 +26,6 @@ export async function POST(request: NextRequest) {
   }
 
   const response = NextResponse.json({ user: sanitizeUser(user) }, { status: 201 })
-  setMockSession(response, user)
+  await setMockSession(response, user, request)
   return response
 }

@@ -15,21 +15,24 @@ interface TicketFormProps {
 }
 
 const PRIORITY_OPTIONS: { value: TicketPriority; label: string; color: string }[] = [
-  { value: 'low',      label: 'Baja',     color: 'bg-slate-100 text-slate-600 border-slate-200' },
-  { value: 'medium',   label: 'Media',    color: 'bg-amber-50 text-amber-700 border-amber-200' },
-  { value: 'high',     label: 'Alta',     color: 'bg-orange-50 text-orange-700 border-orange-200' },
-  { value: 'critical', label: 'Crítica',  color: 'bg-red-50 text-red-700 border-red-200' },
+  { value: 'low', label: 'Baja', color: 'border-slate-500/40 bg-slate-500/10 text-slate-200' },
+  { value: 'medium', label: 'Media', color: 'border-amber-400/40 bg-amber-500/15 text-amber-200' },
+  { value: 'high', label: 'Alta', color: 'border-orange-400/40 bg-orange-500/15 text-orange-200' },
+  { value: 'critical', label: 'Crítica', color: 'border-red-400/40 bg-red-500/15 text-red-200' },
 ]
 
 const RISK_COLORS: Record<string, string> = {
-  low:      'bg-emerald-50 border-emerald-200 text-emerald-800',
-  medium:   'bg-amber-50 border-amber-200 text-amber-800',
-  high:     'bg-orange-50 border-orange-200 text-orange-800',
-  critical: 'bg-red-50 border-red-200 text-red-800',
+  low: 'border-emerald-400/30 bg-emerald-500/10 text-emerald-100',
+  medium: 'border-amber-400/30 bg-amber-500/10 text-amber-100',
+  high: 'border-orange-400/30 bg-orange-500/10 text-orange-100',
+  critical: 'border-red-400/30 bg-red-500/10 text-red-100',
 }
 
 const RISK_ICONS: Record<string, string> = {
-  low: '●', medium: '◆', high: '▲', critical: '⬟',
+  low: '●',
+  medium: '◆',
+  high: '▲',
+  critical: '⬟',
 }
 
 export function TicketForm({ categories }: TicketFormProps) {
@@ -49,10 +52,12 @@ export function TicketForm({ categories }: TicketFormProps) {
 
   function validate(): boolean {
     const next: typeof errors = {}
-    if (form.title.trim().length < 5)
+    if (form.title.trim().length < 5) {
       next.title = 'El título debe tener al menos 5 caracteres.'
-    if (form.description.trim().length < 20)
+    }
+    if (form.description.trim().length < 20) {
       next.description = 'La descripción debe tener al menos 20 caracteres.'
+    }
     setErrors(next)
     return Object.keys(next).length === 0
   }
@@ -82,11 +87,10 @@ export function TicketForm({ categories }: TicketFormProps) {
         const response = data as CreateTicketResponse
         setAnalysis(response.analysis)
 
-        // Redirige al listado después de 2.5s para que el usuario vea el análisis
         setTimeout(() => {
-          router.push('/dashboard/tickets')
+          router.push(`/dashboard/tickets/${response.ticket.id}`)
           router.refresh()
-        }, 2500)
+        }, 1800)
       } catch {
         setServerError('Error de conexión. Verifica tu red e intenta nuevamente.')
       }
@@ -96,11 +100,9 @@ export function TicketForm({ categories }: TicketFormProps) {
   return (
     <div className="mx-auto max-w-2xl">
       <form onSubmit={handleSubmit} className="space-y-6">
-
-        {/* Título */}
         <div className="space-y-1.5">
-          <label className="block text-sm font-medium text-slate-700">
-            Título <span className="text-red-500">*</span>
+          <label className="block text-sm font-medium text-slate-200">
+            Título <span className="text-red-400">*</span>
           </label>
           <input
             type="text"
@@ -108,20 +110,17 @@ export function TicketForm({ categories }: TicketFormProps) {
             onChange={e => setForm(f => ({ ...f, title: e.target.value }))}
             placeholder="Ej: No puedo acceder a mi factura del mes de mayo"
             maxLength={150}
-            className={`w-full rounded-lg border px-4 py-2.5 text-sm text-slate-900 placeholder-slate-400
-              outline-none transition focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500
-              ${errors.title ? 'border-red-400 bg-red-50' : 'border-slate-300 bg-white'}`}
+            className={`w-full rounded-xl border bg-slate-950 px-4 py-2.5 text-sm text-slate-100 placeholder-slate-500 outline-none transition focus:border-cyan-400 focus:ring-2 focus:ring-cyan-500/20 ${
+              errors.title ? 'border-red-400/60' : 'border-slate-700'
+            }`}
           />
-          {errors.title && (
-            <p className="text-xs text-red-600">{errors.title}</p>
-          )}
-          <p className="text-right text-xs text-slate-400">{form.title.length}/150</p>
+          {errors.title && <p className="text-xs text-red-300">{errors.title}</p>}
+          <p className="text-right text-xs text-slate-500">{form.title.length}/150</p>
         </div>
 
-        {/* Descripción */}
         <div className="space-y-1.5">
-          <label className="block text-sm font-medium text-slate-700">
-            Descripción <span className="text-red-500">*</span>
+          <label className="block text-sm font-medium text-slate-200">
+            Descripción <span className="text-red-400">*</span>
           </label>
           <textarea
             value={form.description}
@@ -129,46 +128,44 @@ export function TicketForm({ categories }: TicketFormProps) {
             placeholder="Describe el problema con el mayor detalle posible: pasos para reproducirlo, mensajes de error, cuándo comenzó..."
             rows={6}
             maxLength={5000}
-            className={`w-full rounded-lg border px-4 py-2.5 text-sm text-slate-900 placeholder-slate-400
-              outline-none transition resize-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500
-              ${errors.description ? 'border-red-400 bg-red-50' : 'border-slate-300 bg-white'}`}
+            className={`w-full resize-none rounded-xl border bg-slate-950 px-4 py-2.5 text-sm text-slate-100 placeholder-slate-500 outline-none transition focus:border-cyan-400 focus:ring-2 focus:ring-cyan-500/20 ${
+              errors.description ? 'border-red-400/60' : 'border-slate-700'
+            }`}
           />
-          {errors.description && (
-            <p className="text-xs text-red-600">{errors.description}</p>
-          )}
-          <p className="text-right text-xs text-slate-400">{form.description.length}/5000</p>
+          {errors.description && <p className="text-xs text-red-300">{errors.description}</p>}
+          <p className="text-right text-xs text-slate-500">{form.description.length}/5000</p>
         </div>
 
-        {/* Categoría + Prioridad */}
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">Categoría</label>
+            <label className="block text-sm font-medium text-slate-200">Categoría</label>
             <select
               value={form.category_id ?? ''}
               onChange={e => setForm(f => ({ ...f, category_id: e.target.value || undefined }))}
-              className="w-full rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm
-                text-slate-900 outline-none transition focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+              className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-2.5 text-sm text-slate-100 outline-none transition focus:border-cyan-400 focus:ring-2 focus:ring-cyan-500/20"
             >
               <option value="">Sin categoría</option>
               {categories.map(cat => (
-                <option key={cat.id} value={cat.id}>{cat.name}</option>
+                <option key={cat.id} value={cat.id}>
+                  {cat.name}
+                </option>
               ))}
             </select>
           </div>
 
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">Prioridad</label>
+            <label className="block text-sm font-medium text-slate-200">Prioridad</label>
             <div className="grid grid-cols-2 gap-1.5">
               {PRIORITY_OPTIONS.map(opt => (
                 <button
                   key={opt.value}
                   type="button"
                   onClick={() => setForm(f => ({ ...f, priority: opt.value }))}
-                  className={`rounded-md border px-2 py-1.5 text-xs font-medium transition
-                    ${form.priority === opt.value
-                      ? opt.color + ' ring-2 ring-offset-1 ring-indigo-400'
-                      : 'border-slate-200 bg-white text-slate-500 hover:border-slate-300'
-                    }`}
+                  className={`rounded-lg border px-2 py-1.5 text-xs font-medium transition ${
+                    form.priority === opt.value
+                      ? `${opt.color} ring-1 ring-cyan-400`
+                      : 'border-slate-700 bg-slate-950 text-slate-400 hover:border-slate-500'
+                  }`}
                 >
                   {opt.label}
                 </button>
@@ -177,18 +174,16 @@ export function TicketForm({ categories }: TicketFormProps) {
           </div>
         </div>
 
-        {/* Error servidor */}
         {serverError && (
-          <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">
             {serverError}
           </div>
         )}
 
-        {/* Resultado análisis IA */}
         {analysis && (
-          <div className={`rounded-lg border px-4 py-4 space-y-3 ${RISK_COLORS[analysis.riskLevel]}`}>
+          <div className={`space-y-3 rounded-2xl border px-4 py-4 ${RISK_COLORS[analysis.riskLevel]}`}>
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wide opacity-70">
+              <span className="text-xs font-semibold uppercase tracking-wide opacity-80">
                 Análisis IA
               </span>
               <span className="flex items-center gap-1 text-xs font-bold uppercase">
@@ -197,36 +192,33 @@ export function TicketForm({ categories }: TicketFormProps) {
             </div>
             <p className="text-sm leading-relaxed">{analysis.summary}</p>
             <div className="space-y-1">
-              <p className="text-xs font-semibold uppercase tracking-wide opacity-70">Sugerencias</p>
+              <p className="text-xs font-semibold uppercase tracking-wide opacity-80">Sugerencias</p>
               <ul className="space-y-1">
                 {analysis.suggestions.map((s, i) => (
                   <li key={i} className="flex gap-2 text-sm">
-                    <span className="opacity-50">→</span>
+                    <span className="opacity-60">→</span>
                     <span>{s}</span>
                   </li>
                 ))}
               </ul>
             </div>
             {analysis.isFallback && (
-              <p className="text-xs opacity-60 italic">
-                * Análisis generado con datos de respaldo. El ticket fue creado correctamente.
+              <p className="text-xs italic opacity-75">
+                * Análisis heurístico de respaldo (configura ANTHROPIC_API_KEY para usar Claude).
               </p>
             )}
-            <p className="text-xs opacity-60">Redirigiendo a tus tickets...</p>
+            <p className="text-xs opacity-70">Redirigiendo al detalle del ticket...</p>
           </div>
         )}
 
-        {/* Submit */}
         <button
           type="submit"
           disabled={isPending || !!analysis}
-          className="w-full rounded-lg bg-indigo-600 px-6 py-3 text-sm font-semibold text-white
-            transition hover:bg-indigo-700 active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed
-            focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
+          className="w-full rounded-xl bg-gradient-to-r from-cyan-500 to-violet-500 px-6 py-3 text-sm font-semibold text-slate-950 transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {isPending ? (
             <span className="flex items-center justify-center gap-2">
-              <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+              <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-950 border-t-transparent" />
               Analizando con IA...
             </span>
           ) : analysis ? (

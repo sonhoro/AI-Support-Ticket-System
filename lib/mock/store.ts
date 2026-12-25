@@ -1,5 +1,6 @@
 import type { Category, Comment, Notification, Ticket, TicketPriority, TicketStatus, User } from '@/lib/types/ticket'
 import { baseTickets, mockCategories, mockNotifications, mockUsers } from '@/lib/mock/data'
+import { hashPassword } from '@/lib/security/password'
 
 const STORAGE_KEY = 'ai-support-ticket-system-mock-v1'
 const GLOBAL_STORE_KEY = '__ai_support_mock_store_v1__'
@@ -26,7 +27,10 @@ function getGlobalStoreState(): MockStoreState {
   if (!globalScope[GLOBAL_STORE_KEY]) {
     globalScope[GLOBAL_STORE_KEY] = {
       ...defaultState,
-      users: [...defaultState.users],
+      users: defaultState.users.map(user => ({
+        ...user,
+        password: user.password.includes(':') ? user.password : hashPassword(user.password),
+      })),
       categories: [...defaultState.categories],
       tickets: structuredClone(defaultState.tickets),
       notifications: [...defaultState.notifications],
@@ -235,6 +239,30 @@ export function getMetrics() {
 
 export function getNotificationsForUser(userId: string): Notification[] {
   return getMockStore().notifications.filter(item => item.userId === userId)
+}
+
+export function deleteTicket(ticketId: string): boolean {
+  const state = getMockStore()
+  const initialLength = state.tickets.length
+  state.tickets = state.tickets.filter(ticket => ticket.id !== ticketId)
+  if (state.tickets.length === initialLength) {
+    return false
+  }
+  persistState(state)
+  return true
+}
+
+export function addNotification(input: Omit<Notification, 'id' | 'read' | 'createdAt'>): Notification {
+  const state = getMockStore()
+  const notification: Notification = {
+    ...input,
+    id: `n-${Date.now()}`,
+    read: false,
+    createdAt: new Date().toISOString(),
+  }
+  state.notifications.unshift(notification)
+  persistState(state)
+  return notification
 }
 
 export function markNotificationRead(notificationId: string) {

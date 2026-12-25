@@ -14,6 +14,8 @@ export interface User {
   createdAt: string
 }
 
+export type SafeUser = Omit<User, 'password'>
+
 export interface Category {
   id: string
   name: string
@@ -27,6 +29,8 @@ export interface AIAnalysis {
   riskLevel: AIRiskLevel
   summary: string
   suggestions: string[]
+  isFallback?: boolean
+  provider?: 'anthropic' | 'heuristic'
   createdAt: string
 }
 
