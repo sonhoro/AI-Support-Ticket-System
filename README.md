@@ -68,6 +68,7 @@ Abre `http://localhost:3000`. En modo demo no necesitas credenciales externas; `
 npm run typecheck   # Verificación estricta de TypeScript
 npm test            # Tests unitarios con Vitest
 npm run build       # Build de producción
+npm run test:e2e    # Tests E2E con Playwright contra el build de producción
 ```
 
 ---

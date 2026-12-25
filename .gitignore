@@ -27,3 +27,7 @@ Thumbs.db
 claude_context.txt
 .vercel
 .env*
+
+# playwright
+test-results/
+playwright-report/
